@@ -55,6 +55,8 @@ VERSION=$BUILD_NUMBER
 DEVICE=$1
 PRODUCT=$DEVICE
 
+[[ -z ${OTA_ARGS:-} ]] && OTA_ARGS=--enable_replace_zstd=true
+
 AVB_PKMD="$KEY_DIR/avb_pkmd.bin"
 
 if [[ -f "$KEY_DIR/apex.pem" ]]; then
@@ -178,15 +180,17 @@ ota_from_target_files -k "$KEY_DIR/releasekey" $OTA_ARGS $TARGET_FILES \
     $DEVICE-ota_update-$BUILD_NUMBER.zip
 script/generate-metadata $DEVICE-ota_update-$BUILD_NUMBER.zip
 
-img_from_target_files $TARGET_FILES $DEVICE-img-$BUILD_NUMBER.zip
+if [[ -z $SKIP_FACTORY_IMAGES ]]; then
+    img_from_target_files $TARGET_FILES $DEVICE-img-$BUILD_NUMBER.zip
 
-source device/common/generate-factory-images-common.sh
+    source device/common/generate-factory-images-common.sh
 
-# Second arg to optimize-factory-image is the name of outer zip directory.
-# Output zip name defaults to <outer zip dir name>.zip
-fastboot -S $FASTBOOT_MAX_DOWNLOAD_SIZE optimize-factory-image $DEVICE-factory-$BUILD_NUMBER.zip $DEVICE-install-$BUILD_NUMBER
+    # Second arg to optimize-factory-image is the name of outer zip directory.
+    # Output zip name defaults to <outer zip dir name>.zip
+    fastboot -S $FASTBOOT_MAX_DOWNLOAD_SIZE optimize-factory-image $DEVICE-factory-$BUILD_NUMBER.zip $DEVICE-install-$BUILD_NUMBER
 
-if [[ -f "$KEY_DIR/id_ecdsa" ]]; then
-    export PATH="$OLD_PATH"
-    ssh-keygen -Y sign -n "factory images" -f "$KEY_DIR/id_ecdsa" $DEVICE-install-$BUILD_NUMBER.zip
+    if [[ -f "$KEY_DIR/id_ecdsa" ]]; then
+        export PATH="$OLD_PATH"
+        ssh-keygen -Y sign -n "factory images" -f "$KEY_DIR/id_ecdsa" $DEVICE-install-$BUILD_NUMBER.zip
+    fi
 fi
